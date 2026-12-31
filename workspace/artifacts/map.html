@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>紫雷節點即時監測地圖</title>
+<style>
+  :root { --bg:#060b16; --panel:#0f172a; --text:#e2e8f0; --muted:#94a3b8; --line:#1e293b;
+          --green:#22c55e; --yellow:#eab308; --red:#ef4444; --gray:#64748b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family: system-ui, -apple-system, "Noto Sans TC", "PingFang TC", sans-serif; }
+  header { padding:14px 16px; border-bottom:1px solid var(--line); display:flex; flex-wrap:wrap; gap:8px 18px; align-items:baseline; }
+  header h1 { font-size:18px; margin:0; letter-spacing:1px; }
+  header .sub { color:var(--muted); font-size:13px; }
+  .updated { margin-left:auto; font-size:13px; color:var(--muted); }
+  .updated b { color:var(--text); font-weight:600; }
+  main { display:grid; grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr); gap:14px; padding:14px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; }
+  .panel h2 { font-size:15px; margin:0 0 10px; color:#cbd5e1; }
+  canvas { width:100%; height:auto; display:block; background:#08101f; border-radius:8px; }
+  .legend { display:flex; flex-wrap:wrap; gap:12px; margin-top:10px; font-size:13px; color:var(--muted); }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:5px; vertical-align:middle; }
+  .warn-item { border-left:4px solid var(--yellow); padding:6px 10px; margin-bottom:8px; background:#111c33; border-radius:6px; font-size:14px; }
+  .warn-item.WARNING { border-left-color: var(--red); }
+  .warn-item small { color:var(--muted); display:block; margin-top:2px; }
+  .muted { color:var(--muted); font-size:13px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:5px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  td:nth-child(-n+4), th:nth-child(-n+4) { white-space:nowrap; }
+  td:nth-child(2) { min-width:64px; }
+  th { color:var(--muted); font-weight:500; }
+  .badge { padding:1px 7px; border-radius:999px; font-size:12px; color:#060b16; font-weight:600; white-space:nowrap; }
+  .src { font-size:12px; color:var(--muted); margin-top:8px; line-height:1.6; }
+  .banner { margin:14px 14px 0; padding:10px 12px; border-radius:8px; background:#3f1d1d; color:#fecaca; display:none; font-size:14px; }
+  .side > .panel + .panel { margin-top:14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>⚡ LIGHTNING EMPIRE – PURPLE THUNDER</h1>
+  <span class="sub">紫雷節點即時救災監測（中央氣象署開放資料）</span>
+  <span class="updated">最後更新（Asia/Taipei）：<b id="updated">—</b></span>
+</header>
+<div class="banner" id="banner"></div>
+<main>
+  <section class="panel">
+    <h2>14 縣市監測狀態</h2>
+    <canvas id="map" width="760" height="900" aria-label="臺灣縣市監測地圖"></canvas>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--green)"></i>NORMAL 正常</span>
+      <span><i class="dot" style="background:var(--yellow)"></i>ADVISORY 注意</span>
+      <span><i class="dot" style="background:var(--red)"></i>WARNING 警報</span>
+      <span><i class="dot" style="background:var(--gray)"></i>無資料</span>
+      <span>標籤：縣市、最高氣溫、24 小時最大雨量、最大平均風速</span>
+    </div>
+  </section>
+  <div class="side">
+    <section class="panel">
+      <h2>生效中的中央氣象署警特報</h2>
+      <div id="warnings" class="muted">讀取中…</div>
+    </section>
+    <section class="panel">
+      <h2>紫雷節點</h2>
+      <div style="overflow-x:auto"><table id="nodes"><thead><tr><th>編號</th><th>組別</th><th>縣市</th><th>等級</th><th>說明</th></tr></thead><tbody></tbody></table></div>
+    </section>
+    <section class="panel">
+      <h2>資料來源</h2>
+      <div id="sources" class="src">—</div>
+      <div class="src" id="disclaimer"></div>
+    </section>
+  </div>
+</main>
+<script>
+(function () {
+  "use strict";
+  var LON_MIN = 119, LON_MAX = 122.5, LAT_MIN = 21.8, LAT_MAX = 25.5;
+  var COLORS = { NORMAL: "#22c55e", ADVISORY: "#eab308", WARNING: "#ef4444", NO_DATA: "#64748b" };
+  var LEVEL_ZH = { NORMAL: "正常", ADVISORY: "注意", WARNING: "警報", NO_DATA: "無資料" };
+  // 臺灣本島簡化輪廓 [經度, 緯度]，僅供示意
+  var OUTLINE = [
+    [121.51,25.30],[121.75,25.25],[121.95,25.13],[121.99,25.01],[121.86,24.85],[121.83,24.60],
+    [121.75,24.42],[121.66,24.25],[121.62,24.02],[121.50,23.80],[121.42,23.50],[121.38,23.30],
+    [121.35,23.10],[121.05,22.80],[120.90,22.55],[120.86,22.35],[120.89,22.00],[120.75,21.90],
+    [120.70,21.96],[120.55,22.10],[120.40,22.35],[120.25,22.55],[120.17,22.78],[120.14,23.00],
+    [120.05,23.20],[120.10,23.45],[120.16,23.62],[120.18,23.75],[120.27,24.00],[120.42,24.18],
+    [120.50,24.30],[120.62,24.50],[120.75,24.65],[120.85,24.85],[121.00,25.00],[121.10,25.08],
+    [121.30,25.12],[121.45,25.18]
+  ];
+  // 縣市行政中心概略位置（報告沒有座標時使用）
+  var SEATS = {
+    "基隆市":[121.744,25.128],"臺北市":[121.560,25.038],"新北市":[121.466,25.012],"桃園市":[121.301,24.994],
+    "新竹縣":[121.018,24.839],"新竹市":[120.969,24.804],"苗栗縣":[120.821,24.560],"臺中市":[120.679,24.162],
+    "彰化縣":[120.541,24.075],"南投縣":[120.685,23.910],"雲林縣":[120.390,23.709],"嘉義縣":[120.256,23.452],
+    "嘉義市":[120.449,23.480],"臺南市":[120.227,23.000]
+  };
+  // 標籤固定放在地圖左右兩側，再用細線連到縣市的點，避免北部縣市互相重疊
+  var LABEL_SLOTS = {
+    "基隆市": ["R", 0], "臺北市": ["R", 1], "新北市": ["R", 2], "新竹縣": ["R", 3], "南投縣": ["R", 4],
+    "桃園市": ["L", 0], "新竹市": ["L", 1], "苗栗縣": ["L", 2], "臺中市": ["L", 3], "彰化縣": ["L", 4],
+    "雲林縣": ["L", 5], "嘉義縣": ["L", 6], "嘉義市": ["L", 7], "臺南市": ["L", 8]
+  };
+  var LEFT_W = 215, RIGHT_X = 600;
+
+  var canvas = document.getElementById("map");
+  var ctx = canvas.getContext("2d");
+
+  function px(lon) { return (lon - LON_MIN) / (LON_MAX - LON_MIN) * canvas.width; }
+  function py(lat) { return (LAT_MAX - lat) / (LAT_MAX - LAT_MIN) * canvas.height; }
+  function val(v, unit, digits) {
+    if (v === null || v === undefined || v === "" || isNaN(Number(v))) return "無資料";
+    return Number(v).toFixed(digits === undefined ? 1 : digits) + unit;
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); }
+
+  function drawGrid() {
+    ctx.strokeStyle = "#13203a"; ctx.lineWidth = 1; ctx.fillStyle = "#475569"; ctx.font = "11px sans-serif";
+    for (var lon = 119; lon <= 122.5; lon += 0.5) {
+      ctx.beginPath(); ctx.moveTo(px(lon), 0); ctx.lineTo(px(lon), canvas.height); ctx.stroke();
+      ctx.fillText(lon.toFixed(1) + "°E", px(lon) + 3, canvas.height - 6);
+    }
+    for (var lat = 22; lat <= 25.5; lat += 0.5) {
+      ctx.beginPath(); ctx.moveTo(0, py(lat)); ctx.lineTo(canvas.width, py(lat)); ctx.stroke();
+      ctx.fillText(lat.toFixed(1) + "°N", 4, py(lat) - 3);
+    }
+  }
+
+  function drawOutline() {
+    ctx.beginPath();
+    OUTLINE.forEach(function (p, i) { if (i === 0) ctx.moveTo(px(p[0]), py(p[1])); else ctx.lineTo(px(p[0]), py(p[1])); });
+    ctx.closePath();
+    ctx.fillStyle = "#14213d"; ctx.fill();
+    ctx.strokeStyle = "#3b82f6"; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+
+  function drawMap(counties) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    drawGrid();
+    drawOutline();
+    (counties || []).forEach(function (c) {
+      var seat = SEATS[c.name] || [c.lon, c.lat];
+      var lon = (typeof c.lon === "number") ? c.lon : seat[0];
+      var lat = (typeof c.lat === "number") ? c.lat : seat[1];
+      var x = px(lon), y = py(lat);
+      var color = COLORS[c.level] || COLORS.NO_DATA;
+      var slot = LABEL_SLOTS[c.name] || ["R", 5];
+      var ly, lx, anchorX;
+      if (slot[0] === "R") {
+        ly = 70 + slot[1] * 80; lx = RIGHT_X; anchorX = RIGHT_X - 6;
+        ctx.textAlign = "left";
+      } else {
+        ly = 60 + slot[1] * 92; lx = LEFT_W - 10; anchorX = LEFT_W - 4;
+        ctx.textAlign = "right";
+      }
+      ctx.beginPath(); ctx.moveTo(anchorX, ly); ctx.lineTo(x, y);
+      ctx.strokeStyle = "rgba(148,163,184,0.55)"; ctx.lineWidth = 1; ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2);
+      ctx.fillStyle = color; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = "#060b16"; ctx.stroke();
+      ctx.textBaseline = "middle";
+      ctx.font = "bold 19px sans-serif";
+      ctx.fillStyle = color; ctx.fillRect(slot[0] === "R" ? lx : lx - 12, ly - 24, 12, 12);
+      ctx.fillStyle = "#f1f5f9";
+      ctx.fillText(c.name, slot[0] === "R" ? lx + 18 : lx - 18, ly - 18);
+      ctx.font = "15px sans-serif"; ctx.fillStyle = "#cbd5e1";
+      ctx.fillText("氣溫 " + val(c.max_temp, "°C") + "　雨 " + val(c.rain_24h, "mm"), lx, ly + 4);
+      ctx.fillText("風 " + val(c.max_wind, "m/s"), lx, ly + 24);
+    });
+    ctx.textAlign = "left";
+  }
+
+  function renderWarnings(report) {
+    var el = document.getElementById("warnings");
+    if (!report.warnings_available) { el.innerHTML = '<span class="muted">無資料（警特報下載失敗）</span>'; return; }
+    var list = report.active_warnings || [];
+    if (!list.length) { el.innerHTML = '<span class="muted">目前沒有生效中的警特報</span>'; return; }
+    el.innerHTML = list.map(function (w) {
+      var t = [];
+      if (w.start) t.push("開始 " + w.start);
+      if (w.end) t.push("結束 " + w.end);
+      return '<div class="warn-item ' + esc(w.level || "") + '"><b>' + esc(w.county) + '</b>　' + esc(w.text || (w.phenomena + (w.significance || ""))) +
+             (t.length ? '<small>' + esc(t.join("　")) + '</small>' : "") + '</div>';
+    }).join("");
+  }
+
+  function renderNodes(report) {
+    var tb = document.querySelector("#nodes tbody");
+    tb.innerHTML = (report.nodes || []).map(function (n) {
+      var color = COLORS[n.level] || COLORS.NO_DATA;
+      return "<tr><td>" + n.id + "</td><td>" + esc(n.group_name) + "</td><td>" + esc(n.county) + "</td><td><span class=\"badge\" style=\"background:" + color + "\">" +
+             esc(n.level_zh || LEVEL_ZH[n.level] || "無資料") + "</span></td><td>" + esc(n.reason || "") + "</td></tr>";
+    }).join("");
+  }
+
+  function renderSources(report) {
+    var s = report.sources || {};
+    document.getElementById("sources").innerHTML = Object.keys(s).map(function (k) {
+      var x = s[k];
+      return esc(k) + " " + esc(x.name || "") + "：" + (x.ok ? "正常" : "無資料" + (x.error ? "（" + esc(x.error) + "）" : ""));
+    }).join("<br>");
+    document.getElementById("disclaimer").textContent = report.disclaimer || "";
+  }
+
+  function showBanner(msg) {
+    var b = document.getElementById("banner");
+    if (msg) { b.style.display = "block"; b.textContent = msg; } else { b.style.display = "none"; }
+  }
+
+  function load() {
+    fetch("report.json", { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }).then(function (report) {
+      showBanner(report.data_mode && report.data_mode !== "live" ? "注意：這份報告來自測試資料，不是即時觀測。" : "");
+      document.getElementById("updated").textContent = report.generated_at || "無資料";
+      drawMap(report.counties || []);
+      renderWarnings(report);
+      renderNodes(report);
+      renderSources(report);
+    }).catch(function (e) {
+      showBanner("讀不到 report.json（" + e.message + "）。請先執行 python purple_thunder_live.py --serve，再用瀏覽器打開 http://127.0.0.1:8000/map.html");
+      document.getElementById("updated").textContent = "無資料";
+      drawMap(Object.keys(SEATS).map(function (n) { return { name: n, lon: SEATS[n][0], lat: SEATS[n][1], level: "NO_DATA" }; }));
+      document.getElementById("warnings").innerHTML = '<span class="muted">無資料</span>';
+    });
+  }
+  load();
+  setInterval(load, 60000);
+})();
+</script>
+</body>
+</html>
