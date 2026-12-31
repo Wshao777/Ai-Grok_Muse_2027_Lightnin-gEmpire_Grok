@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+const SPEED_DEFAULT = 1000;
+const BLUE_TEMP  = 23.0;
+const OUTER_TEMP = 27.0;
+const RED_TEMP   = -30.0;
+const TEMP_DIFF  = 57.0;
+const OUTER_RING_SCALE = 1.28;
+const RED = { center_lon:120.60, center_lat:23.70,
+              radius_lon:3.00, radius_lat:2.50,
+              rotation_deg:-8.0, target_temp_c:-30.0 };
+<title>地理圍欄溫控模擬｜紅 -30°C／外環 +27°C／藍 +23°C／臺灣時間</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #060b16;
+    color: #e2e8f0;
+    font-family: system-ui, -apple-system, "Noto Sans TC", sans-serif;
+  }
+  #app { max-width: 900px; margin: 0 auto; padding: 10px; }
+  h1 { font-size: 16px; margin: 4px 0 8px; color: #7dd3fc; letter-spacing: 0.5px; }
+  .panel {
+    background: #0f172a; border: 1px solid #1e3a5f;
+    border-radius: 10px; padding: 10px; margin-bottom: 8px;
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; }
+  .badge {
+    display: inline-block; padding: 3px 8px; border-radius: 6px;
+    font-size: 12px; font-weight: 700;
+  }
+  .badge-red { background: rgba(239,68,68,.2); color: #fca5a5; border: 1px solid #ef4444; }
+  .badge-blue { background: rgba(56,189,248,.2); color: #7dd3fc; border: 1px solid #38bdf8; }
+  .badge-green { background: rgba(16,185,129,.2); color: #6ee7b7; border: 1px solid #10b981; }
+  .badge-yellow { background: rgba(245,158,11,.2); color: #fde68a; border: 1px solid #f59e0b; }
+  .badge-lime { background: rgba(163,230,53,.2); color: #bef264; border: 1px solid #a3e635; }
+  input {
+    padding: 7px 8px; border-radius: 6px; border: 1px solid #334155;
+    background: #1e293b; color: #f1f5f9; width: 90px; font-size: 13px;
+  }
+  input.ip { width: 120px; }
+  button {
+    padding: 7px 10px; border-radius: 6px; border: none;
+    background: #2563eb; color: white; font-size: 13px;
+    font-weight: 600; cursor: pointer;
+  }
+  button:active { transform: scale(0.97); }
+  button.red { background: #dc2626; }
+  button.green { background: #059669; }
+  button.gray { background: #475569; }
+  canvas {
+    width: 100%; height: auto; display: block; border-radius: 10px;
+    background: #020617; border: 1px solid #1e3a5f;
+  }
+  .stats {
+    display: grid; grid-template-columns: repeat(2, 1fr);
+    gap: 6px; font-size: 12px; margin-top: 6px;
+  }
+  .stat {
+    background: #111c33; padding: 6px 8px; border-radius: 6px;
+    border-left: 3px solid #38bdf8;
+  }
+  .stat.red { border-left-color: #ef4444; }
+  .stat.green { border-left-color: #10b981; }
+  .stat.yellow { border-left-color: #f59e0b; }
+  .stat.purple { border-left-color: #a855f7; }
+  .stat.lime { border-left-color: #a3e635; }
+  .mono { font-family: ui-monospace, Consolas, monospace; }
+  #resultBox {
+    font-size: 12px; white-space: pre-wrap; word-break: break-all;
+    background: #0b1220; border: 1px solid #1e293b; border-radius: 8px;
+    padding: 8px; margin-top: 6px; min-height: 42px;
+  }
+  .progress-wrap {
+    height: 8px; background: #1e293b; border-radius: 99px;
+    overflow: hidden; margin-top: 6px;
+  }
+  .progress-bar {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #38bdf8, #a3e635, #ef4444);
+    transition: width 0.05s linear;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>OPER + Wshao777｜地理圍欄溫控模擬（紅 -30°C／外環 +27°C／藍 +23°C／臺灣時間）</h1>
+
+  <div class="panel">
+    <div class="row">
+      <span class="badge badge-blue">藍圈 +23.0°C 臺灣陸域恆溫核心</span>
+      <span class="badge badge-lime">綠圈 +27.0°C 臺灣外環高溫帶</span>
+      <span class="badge badge-red">紅圈 -30.0°C 中國沿海冰住防禦工事（臺海／內地沿海外海／環臺一圈）</span>
+      <span class="badge badge-yellow">最大溫差 57.0°C</span>
+      <span class="badge badge-green" id="speedBadge">1000x 運行中</span>
+    </div>
+
+    <div class="stats">
+      <div class="stat purple">
+        臺灣真實時間：<span class="mono" id="twRealTime">--</span>
+      </div>
+      <div class="stat purple">
+        模擬臺灣時間：<span class="mono" id="twSimTime">--</span>
+      </div>
+      <div class="stat">
+        基礎時間：<span class="mono" id="baseTime">0.0</span> / 300 s
+      </div>
+      <div class="stat yellow">
+        等效模擬：<span class="mono" id="simTime">0</span> / 300,000 s
+      </div>
+      <div class="stat red">
+        紅圈溫度：<span class="mono" id="redTemp">-30.00</span> °C
+      </div>
+      <div class="stat lime">
+        臺灣外環溫度：<span class="mono" id="outerTemp">27.00</span> °C
+      </div>
+      <div class="stat green">
+        藍圈核心溫度：<span class="mono" id="blueTemp">23.00</span> °C
+      </div>
+      <div class="stat yellow">
+        目標溫差：<span class="mono" id="targetDiff">57.0</span> °C
+      </div>
+      <div class="stat red">
+        結冰隔離厚度：<span class="mono" id="iceThick">0.100</span> m
+      </div>
+      <div class="stat">
+        倍速：<span class="mono" id="speedVal">1000x</span>（300s×1000）
+      </div>
+      <div class="stat">
+        時區：<span class="mono">Asia/Taipei (UTC+8)</span>
+      </div>
+    </div>
+
+    <div class="progress-wrap">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+
+    <div class="row" style="margin-top:8px;">
+      <button class="green" onclick="toggleRun()" id="btnToggle">暫停</button>
+      <button class="gray" onclick="resetSim()">重置</button>
+      <button class="red" onclick="fastDemo()">3秒快進(3000模擬秒)</button>
+      <button onclick="setMode(1000)">1000x</button>
+      <button onclick="setMode(100)">100x</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="row">
+      <input class="ip" id="ip" value="10.23.0.10" placeholder="IP">
+      <input id="lon" value="120.67" placeholder="經度">
+      <input id="lat" value="24.14" placeholder="緯度">
+      <button onclick="evaluateInput()">評估節點</button>
+    </div>
+    <div class="row">
+      <button class="gray" onclick="loadNode('10.23.0.10',120.67,24.14)">臺中</button>
+      <button class="gray" onclick="loadNode('10.23.0.25',121.56,25.03)">新北</button>
+      <button class="gray" onclick="loadNode('10.23.0.50',121.44,25.17)">淡水</button>
+      <button class="gray" onclick="loadNode('10.23.0.60',120.52,24.29)">台中港</button>
+      <button class="gray" onclick="loadNode('10.23.0.70',120.28,22.61)">高雄港</button>
+      <button class="gray" onclick="loadNode('10.99.1.101',119.57,23.57)">澎湖(紅區)</button>
+      <button class="gray" onclick="loadNode('10.99.1.202',122.80,24.50)">東部海域(紅區)</button>
+      <button class="gray" onclick="loadNode('10.0.0.254',118.32,24.44)">金門(紅區)</button>
+    </div>
+    <div id="resultBox">等待評估節點…</div>
+  </div>
+
+  <canvas id="map" width="840" height="580"></canvas>
+</div>
+
+<script>
+// ===== 常數（只宣告一次）=====
+const BASE_SECONDS = 300;
+const SPEED_DEFAULT = 1000;
+const EQUIV_SIM_SECONDS = BASE_SECONDS * SPEED_DEFAULT; // 300,000
+const BLUE_TEMP  =  23.0;   // 臺灣陸域核心
+const OUTER_TEMP =  27.0;   // 臺灣外環高溫帶
+const RED_TEMP   = -30.0;   // 中國沿海冰住防禦工事
+const TEMP_DIFF  = 57.0;    // 27 - (-30)
+let speedMultiplier = SPEED_DEFAULT;
+
+// 地圖範圍（往西擴到 117°E 以涵蓋內地沿海／臺海）
+const LON_MIN = 117.0, LON_MAX = 124.5, LAT_MIN = 21.0, LAT_MAX = 26.5;
+
+// 藍區：臺灣本島陸域 +23°C
+const BLUE = {
+  center_lon: 121.05, center_lat: 23.75,
+  radius_lon: 1.05, radius_lat: 1.55,
+  rotation_deg: -22.0, target_temp_c: BLUE_TEMP
+};
+// 外環倍率：db <= 1.0 為藍區核心；1.0 ~ 1.28 為 +27°C 臺灣外環高溫帶
+const OUTER_RING_SCALE = 1.28;
+
+// 紅區：臺海 + 內地沿海延伸外海 + 環臺灣一圈（-30°C）
+const RED = {
+  center_lon: 120.60, center_lat: 23.70,
+  radius_lon: 3.00, radius_lat: 2.50,
+  rotation_deg: -8.0, target_temp_c: RED_TEMP
+};
+
+const TAIWAN_OUTLINE = [
+  [121.55, 25.28], [121.85, 25.12], [121.95, 24.85], [121.85, 24.50],
+  [121.60, 24.05], [121.45, 23.60], [121.35, 23.15], [121.15, 22.70],
+  [120.90, 22.30], [120.75, 22.00], [120.65, 22.35], [120.45, 22.75],
+  [120.25, 23.15], [120.15, 23.60], [120.30, 24.05], [120.55, 24.45],
+  [120.85, 24.85], [121.15, 25.10], [121.40, 25.25]
+];
+
+const TEST_NODES = [
+  { ip: "10.23.0.10",  lon: 120.67, lat: 24.14, name: "臺中"    },
+  { ip: "10.23.0.25",  lon: 121.56, lat: 25.03, name: "新北"    },
+  { ip: "10.23.0.50",  lon: 121.44, lat: 25.17, name: "淡水"    },
+  { ip: "10.23.0.60",  lon: 120.52, lat: 24.29, name: "台中港"  },
+  { ip: "10.23.0.70",  lon: 120.28, lat: 22.61, name: "高雄港"  },
+  { ip: "10.99.1.101", lon: 119.57, lat: 23.57, name: "澎湖"    },
+  { ip: "10.99.1.202", lon: 122.80, lat: 24.50, name: "東部海域" },
+  { ip: "10.0.0.254",  lon: 118.32, lat: 24.44, name: "金門"    }
+];
+
+let simTime = 0;
+let running = true;
+let lastFrame = performance.now();
+let evaluatedNode = null;
+const START_REAL = new Date();
+
+const canvas = document.getElementById("map");
+const ctx = canvas.getContext("2d");
+const W = canvas.width;
+const H = canvas.height;
+
+// ===== 工具函式 =====
+function pad2(n) { return String(n).padStart(2, "0"); }
+
+function formatTW(dateObj) {
+  const utcMs = dateObj.getTime() + dateObj.getTimezoneOffset() * 60000;
+  const tw = new Date(utcMs + 8 * 3600000);
+  return (
+    tw.getFullYear() + "-" + pad2(tw.getMonth() + 1) + "-" + pad2(tw.getDate()) +
+    " " + pad2(tw.getHours()) + ":" + pad2(tw.getMinutes()) + ":" + pad2(tw.getSeconds())
+  );
+}
+
+function getTWRealNow() { return formatTW(new Date()); }
+function getTWSimNow() { return formatTW(new Date(START_REAL.getTime() + simTime * 1000)); }
+
+function project(lon, lat) {
+  const x = (lon - LON_MIN) / (LON_MAX - LON_MIN) * W;
+  const y = (LAT_MAX - lat) / (LAT_MAX - LAT_MIN) * H;
+  return [x, y];
+}
+
+function normDist(lon, lat, z) {
+  const dx = lon - z.center_lon;
+  const dy = lat - z.center_lat;
+  const rad = z.rotation_deg * Math.PI / 180;
+  const c = Math.cos(rad), s = Math.sin(rad);
+  const rx = dx * c + dy * s;
+  const ry = -dx * s + dy * c;
+  return Math.sqrt((rx / z.radius_lon) ** 2 + (ry / z.radius_lat) ** 2);
+}
+
+function scaledZone(z, scale) {
+  return {
+    center_lon: z.center_lon, center_lat: z.center_lat,
+    radius_lon: z.radius_lon * scale, radius_lat: z.radius_lat * scale,
+    rotation_deg: z.rotation_deg
+  };
+}
+
+// ===== 節點評估（單一版本）=====
+function evaluateLocal(ip, lon, lat) {
+  const db = normDist(lon, lat, BLUE);
+  const dr = normDist(lon, lat, RED);
+  const base = {
+    ip, lon, lat,
+    targets: {
+      blue_c: BLUE_TEMP,
+      outer_ring_c: OUTER_TEMP,
+      red_c: RED_TEMP,
+      temp_diff_c: TEMP_DIFF
+    },
+    metrics: {
+      blue_norm_dist: +db.toFixed(4),
+      red_norm_dist: +dr.toFixed(4)
+    }
+  };
+
+  // 1) 藍區：臺灣陸域核心 +23°C
+  if (db <= 1.0) {
+    return Object.assign(base, {
+      zone: "BLUE_ZONE_STABLE_23C",
+      temperature_c: 23.0,
+      ice_body_status: "LIQUID_CONTROLLED（臺灣陸域恆溫 +23°C，無結冰）",
+      isolation_shield: true
+    });
+  }
+
+  // 2) 臺灣外環：+27°C 高溫帶（藍區外圍、紅區之內）
+  if (db <= OUTER_RING_SCALE && dr <= 1.0) {
+    return Object.assign(base, {
+      zone: "TAIWAN_OUTER_RING_27C",
+      temperature_c: 27.0,
+      ice_body_status: "WARM_OUTER_RING（臺灣外環 +27°C 高溫帶）",
+      isolation_shield: true
+    });
+  }
+
+  // 3) 紅區：臺海 / 內地沿海延伸外海 / 環臺一圈 -30°C
+  if (dr <= 1.0) {
+    return Object.assign(base, {
+      zone: "RED_ZONE_FREEZING_ISOLATION_-30C",
+      temperature_c: -30.0,
+      ice_body_status: "SOLID_ICE_BARRIER（中國沿海冰住防禦工事 -30°C；臺海／內地沿海外海／環臺一圈）",
+      isolation_shield: true
+    });
+  }
+
+  // 4) 隔離圈外
+  return Object.assign(base, {
+    zone: "EXTERNAL_UNCONTROLLED",
+    temperature_c: 26.5,
+    ice_body_status: "NONE（隔離圈外）",
+    isolation_shield: false
+  });
+}
+
+// ===== 控制 =====
+function setMode(m) {
+  speedMultiplier = m;
+  document.getElementById("speedVal").textContent = m + "x";
+  if (location.protocol.startsWith("http")) {
+    fetch("/api/control", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ speed: m })
+    }).catch(() => {});
+  }
+}
+
+function toggleRun() {
+  running = !running;
+  document.getElementById("btnToggle").textContent = running ? "暫停" : "繼續";
+  document.getElementById("speedBadge").textContent = running ? speedMultiplier + "x 運行中" : "已暫停";
+  if (location.protocol.startsWith("http")) {
+    fetch("/api/control", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ running: running })
+    }).catch(() => {});
+  }
+}
+
+function resetSim() {
+  simTime = 0;
+  if (location.protocol.startsWith("http")) {
+    fetch("/api/control", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reset: true })
+    }).catch(() => {});
+  }
+}
+
+function fastDemo() {
+  simTime = 0;
+  speedMultiplier = SPEED_DEFAULT;
+  running = true;
+  document.getElementById("btnToggle").textContent = "暫停";
+  const targetSim = 3000;      // 1000x × 3s = 3000 模擬秒
+  const t0 = performance.now();
+  function step() {
+    const el = (performance.now() - t0) / 1000;
+    simTime = Math.min(targetSim, el * SPEED_DEFAULT);
+    if (el < 3.0) {
+      requestAnimationFrame(step);
+    } else {
+      simTime = targetSim;
+    }
+  }
+  requestAnimationFrame(step);
+}
+
+function loadNode(ip, lon, lat) {
+  document.getElementById("ip").value = ip;
+  document.getElementById("lon").value = lon;
+  document.getElementById("lat").value = lat;
+  evaluateInput();
+}
+
+async function evaluateInput() {
+  const ip = document.getElementById("ip").value || "unknown";
+  const lon = parseFloat(document.getElementById("lon").value);
+  const lat = parseFloat(document.getElementById("lat").value);
+  if (isNaN(lon) || isNaN(lat)) {
+    document.getElementById("resultBox").textContent = "經緯度必須為數字";
+    return;
+  }
+  const localRes = evaluateLocal(ip, lon, lat);
+  evaluatedNode = localRes;
+  document.getElementById("resultBox").textContent = JSON.stringify(localRes, null, 2);
+
+  if (location.protocol.startsWith("http")) {
+    try {
+      const res = await fetch("/api/evaluate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ip, lon, lat })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        document.getElementById("resultBox").textContent = JSON.stringify(data, null, 2);
+      }
+    } catch (e) {}
+  }
+}
+
+// ===== 繪圖 =====
+function drawRotatedEllipse(z, color, fillAlpha, lineWidth, dash, extraGlow) {
+  const [cx, cy] = project(z.center_lon, z.center_lat);
+  const rx = z.radius_lon / (LON_MAX - LON_MIN) * W;
+  const ry = z.radius_lat / (LAT_MAX - LAT_MIN) * H;
+  const rot = -z.rotation_deg * Math.PI / 180;
+
+  if (extraGlow) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx + extraGlow, ry + extraGlow, rot, 0, Math.PI * 2);
+    ctx.fillStyle = color + "18";
+    ctx.fill();
+    ctx.restore();
+  }
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, rx, ry, rot, 0, Math.PI * 2);
+  ctx.fillStyle = color + fillAlpha;
+  ctx.fill();
+  ctx.lineWidth = lineWidth;
+  ctx.strokeStyle = color;
+  if (dash) ctx.setLineDash(dash);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawFrame(now) {
+  const dtReal = Math.min(0.1, (now - lastFrame) / 1000);
+  lastFrame = now;
+
+  if (running) {
+    simTime += dtReal * speedMultiplier;
+    if (simTime > EQUIV_SIM_SECONDS) simTime = simTime % EQUIV_SIM_SECONDS;
+  }
+
+  const baseTime = Math.min(BASE_SECONDS, simTime / speedMultiplier);
+  const progress = simTime / EQUIV_SIM_SECONDS;
+
+  const iceThick = (0.1 + 2.4 * Math.min(1, progress * 5) + 0.08 * Math.sin(simTime * 0.02)).toFixed(3);
+  const coreTemp  = (BLUE_TEMP  + 0.15 * Math.sin(simTime * 0.05)).toFixed(2);
+  const outerTemp = (OUTER_TEMP + 0.20 * Math.sin(simTime * 0.04 + 1.1)).toFixed(2);
+  const barrierTemp = (RED_TEMP + 0.50 * Math.cos(simTime * 0.03)).toFixed(2);
+  const currentDiff = (parseFloat(outerTemp) - parseFloat(barrierTemp)).toFixed(2);
+
+  document.getElementById("twRealTime").textContent = getTWRealNow();
+  document.getElementById("twSimTime").textContent = getTWSimNow();
+  document.getElementById("baseTime").textContent = baseTime.toFixed(1);
+  document.getElementById("simTime").textContent = Math.round(simTime);
+  document.getElementById("redTemp").textContent = barrierTemp;
+  document.getElementById("outerTemp").textContent = outerTemp;
+  document.getElementById("blueTemp").textContent = coreTemp;
+  document.getElementById("targetDiff").textContent = currentDiff;
+  document.getElementById("iceThick").textContent = iceThick;
+  document.getElementById("speedVal").textContent = speedMultiplier + "x";
+  document.getElementById("speedBadge").textContent = running ? speedMultiplier + "x 運行中" : "已暫停";
+  document.getElementById("progressBar").style.width = (progress * 100).toFixed(2) + "%";
+
+  ctx.clearRect(0, 0, W, H);
+
+  // 經緯網格
+  ctx.strokeStyle = "#162033";
+  ctx.lineWidth = 1;
+  for (let lon = 117; lon <= 124; lon += 1) {
+    const [x] = project(lon, 0);
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    ctx.fillStyle = "#475569";
+    ctx.font = "11px monospace";
+    ctx.fillText(lon + "°E", x + 3, H - 6);
+  }
+  for (let lat = 21; lat <= 26; lat += 1) {
+    const [, y] = project(0, lat);
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    ctx.fillStyle = "#475569";
+    ctx.font = "11px monospace";
+    ctx.fillText(lat + "°N", 4, y - 3);
+  }
+
+  // 臺灣本島輪廓
+  ctx.beginPath();
+  TAIWAN_OUTLINE.forEach(([lon, lat], idx) => {
+    const [x, y] = project(lon, lat);
+    if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.closePath();
+  ctx.fillStyle = "rgba(16,185,129,0.18)";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(16,185,129,0.55)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // 紅區：臺海 / 內地沿海外海 / 環臺一圈 -30°C
+  const iceGlow = 4 + (parseFloat(iceThick) / 2.5) * 10 + 2 * Math.sin(simTime * 0.1);
+  drawRotatedEllipse(RED, "#ef4444", 0.13, 2.2, [8, 6], iceGlow);
+const RED = {...}          // ← 完整 sim.html 顶部已声明
+const TEST_NODES = [...]   // ← 已声明
+function evaluateLocal(){...}  // ← 已声明
+  // 紅區外圍冰晶粒子
+  const [rcx, rcy] = project(RED.center_lon, RED.center_lat);
+  const rrx = RED.radius_lon / (LON_MAX - LON_MIN) * W;
+  const rry = RED.radius_lat / (LAT_MAX - LAT_MIN) * H;
+  const rrot = -RED.rotation_deg * Math.PI / 180;
+  for (let i = 0; i < 22; i++) {
+    const a = (i / 22) * Math.PI * 2 + simTime * 0.15;
+    const lx = Math.cos(a) * rrx;
+    const ly = Math.sin(a) * rry;
+    const px = rcx + lx * Math.cos(rrot) - ly * Math.sin(rrot);
+    const py = rcy + lx * Math.sin(rrot) + ly * Math.cos(rrot);
+    ctx.beginPath();
+    ctx.arc(px, py, 2.2 + Math.sin(simTime * 0.2 + i) * 1.2, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(252,165,165,0.85)";
+    ctx.fill();
+  }
+
+  // 臺灣外環 +27°C 高溫帶
+  drawRotatedEllipse(scaledZone(BLUE, OUTER_RING_SCALE), "#a3e635", 0.16, 1.6, [5, 4], 0);
+
+  // 藍區核心 +23°C
+  drawRotatedEllipse(BLUE, "#38bdf8", 0.24, 2.5, null, 3);
+
+  // 測試節點
+  TEST_NODES.forEach(n => {
+    const [x, y] = project(n.lon, n.lat);
+    const r = evaluateLocal(n.ip, n.lon, n.lat);
+    const color = r.zone.startsWith("BLUE") ? "#38bdf8"
+                : r.zone.startsWith("TAIWAN_OUTER") ? "#a3e635"
+                : r.zone.startsWith("RED") ? "#ef4444"
+                : "#94a3b8";
+    const pulse = 4 + Math.sin(simTime * 0.2 + n.lon) * 1.5;
+    ctx.beginPath();
+    ctx.arc(x, y, pulse, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "11px monospace";
+    ctx.fillText(n.name + " " + n.ip, x + 8, y - 7);
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "10px monospace";
+    ctx.fillText(r.temperature_c + "°C", x + 8, y + 6);
+  });
+
+  // 評估節點十字標記
+  if (evaluatedNode) {
+    const [x, y] = project(evaluatedNode.lon, evaluatedNode.lat);
+    ctx.strokeStyle = "#facc15";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x - 12, y); ctx.lineTo(x + 12, y);
+    ctx.moveTo(x, y - 12); ctx.lineTo(x, y + 12);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x, y, 7, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // 圖例
+  ctx.fillStyle = "rgba(2,6,23,0.80)";
+  ctx.fillRect(10, 10, 320, 100);
+  ctx.strokeStyle = "#1e3a5f";
+  ctx.strokeRect(10, 10, 320, 100);
+  ctx.fillStyle = "#fca5a5";
+  ctx.font = "12px monospace";
+  ctx.fillText("紅區 -30°C：臺海／內地沿海外海／環臺一圈", 18, 30);
+  ctx.fillStyle = "#bef264";
+  ctx.fillText("臺灣外環 +27°C 高溫帶", 18, 48);
+  ctx.fillStyle = "#7dd3fc";
+  ctx.fillText("藍區 +23°C 臺灣陸域恆溫核心", 18, 66);
+  ctx.fillStyle = "#fde68a";
+  ctx.fillText("最大溫差 57°C｜臺灣時間 UTC+8", 18, 84);
+  ctx.fillStyle = "#c4b5fd";
+  ctx.fillText("300s × 1000x = 300,000 等效秒", 18, 102);
+
+  requestAnimationFrame(drawFrame);
+}
+
+evaluateInput();
+requestAnimationFrame(drawFrame);
+</script>
+</body>
+</html>
