@@ -1,0 +1,18 @@
+{
+  "project": "Zhiliao-Zombie-Medical-System-World-Parks",
+  "version": "v2",
+  "primary_hub": {
+    "id": "WW-TW-CTSP",
+    "name": "中科公園",
+    "region": "台灣 / 台中市",
+    "role": "主醫療樞紐",
+    "note": "純模擬節點"
+  },
+  "nodes": {
+    "source": "parks_world.csv",
+    "count": 20,
+    "scope": "worldwide_major_parks",
+    "mode": "simulation_only"
+  },
+  "disclaimer": "虛構演練設定，不構成任何醫療建議。不連接實際設備或網路。"
+}

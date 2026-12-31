@@ -1,0 +1,41 @@
+{
+  "_說明": "紫雷節點警示門檻。數值依據中央氣象署公開標準；修改後重新執行即可生效。",
+  "rain_mm": {
+    "heavy_24h": 80,
+    "heavy_1h": 40,
+    "extremely_heavy_24h": 200,
+    "extremely_heavy_3h": 100,
+    "torrential_24h": 350,
+    "extremely_torrential_24h": 500
+  },
+  "heat_c": {
+    "advisory": 36,
+    "warning": 38
+  },
+  "cold_c": {
+    "advisory": 10,
+    "warning": 6
+  },
+  "wind_ms": {
+    "advisory_mean": 10.8,
+    "advisory_gust": 17.2,
+    "warning_mean": 17.2,
+    "warning_gust": 24.5
+  },
+  "aqi": {
+    "advisory": 101,
+    "warning": 151
+  },
+  "warning_levels": {
+    "warning_keywords": ["颱風", "豪雨", "超大豪雨", "大豪雨"],
+    "advisory_keywords": ["大雨", "陸上強風", "低溫", "濃霧", "高溫"],
+    "alarm_significance_is_warning": true
+  },
+  "forecast_keywords": {
+    "advisory": ["雷"]
+  },
+  "network": {
+    "timeout_seconds": 20,
+    "retries": 2
+  }
+}
