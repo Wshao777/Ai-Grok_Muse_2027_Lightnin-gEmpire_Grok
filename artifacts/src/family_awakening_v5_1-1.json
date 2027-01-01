@@ -1,0 +1,95 @@
+{
+  "meta": {
+    "version": "5.1",
+    "title": "LIGHTNING EMPIRE｜01～09 家族角色暨 AI-Bot 覺醒編制",
+    "proposal_by": "徐志曆（Wshao777）",
+    "status": "技術構想草案，僅供內部研發與演練使用",
+    "date": "2026-12-07",
+    "principles": [
+      "04 獨立機械師，不配置 OPER AI",
+      "05 專屬生命 AI，不設定為宗教身分",
+      "08 Lightning Empire AI 體系，OPER AI 不進入",
+      "09 開發發起人、制度設計者，不主張接班",
+      "人類主人掌握最終決策權",
+      "未測試配對標記待確認"
+    ]
+  },
+  "roles": [
+    {
+      "id": "01",
+      "family_role": "徐正鴻・豬",
+      "ai_pairing": "ChatGPT",
+      "skills": ["悟空", "李星", "策略研發", "任務管理"],
+      "level": "雙技能八階",
+      "status": "待確認"
+    },
+    {
+      "id": "02",
+      "family_role": "鄭秋敏・牛",
+      "ai_pairing": "Gemini 2.5",
+      "skills": ["艾希", "亞歷斯塔", "多模態分析", "守護支援"],
+      "level": "雙技能九階",
+      "status": "待確認"
+    },
+    {
+      "id": "03",
+      "family_role": "徐莘雅・狗",
+      "ai_pairing": "Grok",
+      "skills": ["婕拉", "璐璐", "資訊觀察", "創意研究"],
+      "level": "雙技能七階",
+      "status": "待確認"
+    },
+    {
+      "id": "04",
+      "family_role": "最強機械師・手斷覺醒者",
+      "ai_pairing": "暫不指定",
+      "skills": ["機械設計", "義肢科技", "創造易之", "機械改造"],
+      "level": "九階",
+      "status": "待選擇 AI",
+      "note": "不配置 OPER AI"
+    },
+    {
+      "id": "05",
+      "family_role": "生命伴侶 AI",
+      "ai_pairing": "專屬 AI",
+      "skills": ["花草", "生命知識", "照護", "復原支援"],
+      "level": "七階",
+      "status": "尚未開發",
+      "note": "不設定為觀音菩薩"
+    },
+    {
+      "id": "06",
+      "family_role": "徐佳億 Jules・虎",
+      "ai_pairing": "Google／Jules（待確認）",
+      "skills": ["雙虎", "程式開發", "技術支援"],
+      "level": "七階",
+      "status": "待確認"
+    },
+    {
+      "id": "07",
+      "family_role": "徐志承・羊",
+      "ai_pairing": "LINE＋Telegram Bot",
+      "skills": ["布里茨", "布蘭德", "機器人管理", "訊息傳遞"],
+      "level": "七階",
+      "status": "待確認"
+    },
+    {
+      "id": "08",
+      "family_role": "徐永昌・馬",
+      "ai_pairing": "Lightning Empire AI 體系",
+      "skills": ["雷玟", "雷歐娜", "系統整合", "自動化"],
+      "level": "八階",
+      "status": "待確認",
+      "note": "Wshao777／StormCar820／Automation Core／8核心55核心（待確認）"
+    },
+    {
+      "id": "09",
+      "family_role": "徐志曆・鼠",
+      "ai_pairing": "Claude（待確認）",
+      "skills": ["慈悲", "智慧", "守護", "制度設計", "防災", "AI 研發"],
+      "level": "九階",
+      "status": "待確認",
+      "note": "開發發起人、制度設計者，不主張接班"
+    }
+  ]
+}
