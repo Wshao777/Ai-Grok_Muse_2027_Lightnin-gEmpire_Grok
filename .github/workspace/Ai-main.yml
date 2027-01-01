@@ -1,3 +1,41 @@
+# Ai-main 附加｜三軍行程表（Grok 4.8 + Muse）
+# 狀態：SIMULATION_ONLY
+
+three_armies_schedule:
+  main_control: "Grok 4.8"
+  assistant: "Muse_Grok"
+  owner: "徐志曆（Wshao777）"
+  mode: simulation_only
+
+  armies:
+    army:
+      name: "陸軍"
+      strength: 400000
+      schedule:
+        - time: "06:00"
+          task: "晨間整編與裝備檢查"
+        - time: "18:00"
+          task: "夜間警戒部署"
+    navy:
+      name: "海軍"
+      strength: 300000
+      schedule:
+        - time: "00:00-06:00"
+          task: "夜間海面巡邏"
+        - time: "08:00-16:00"
+          task: "日間監視與情報回報"
+    air_force:
+      name: "空軍"
+      strength: 300000
+      schedule:
+        - time: "07:00"
+          task: "早間起飛巡邏"
+        - time: "19:00"
+          task: "夜間攔截待命"
+
+  policy:
+    human_final_decision: true
+    simulation_only: true
 # Ai-main.yml 附加區塊
 # Grok4.8_Muse bot｜三軍行程表（2027-01-02）
 # 狀態：草案，待人工確認
