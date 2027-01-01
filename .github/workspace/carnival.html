@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>⚡ 閃電帝國狂歡會 - 點名系統</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+            background: linear-gradient(135deg, #0a0a2a 0%, #1a1a4a 50%, #0d0d30 100%);
+            color: #e0e0ff;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        .lightning {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 0;
+            opacity: 0.15;
+            background: repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(100,100,255,0.05) 10px, rgba(100,100,255,0.05) 20px);
+        }
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+        h1 {
+            text-align: center;
+            font-size: 2.8em;
+            margin-bottom: 10px;
+            background: linear-gradient(90deg, #4facfe, #00f2fe, #4facfe);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 20px rgba(79, 172, 254, 0.5);
+            animation: glow 2s ease-in-out infinite alternate;
+        }
+        @keyframes glow {
+            from { filter: drop-shadow(0 0 5px #4facfe); }
+            to { filter: drop-shadow(0 0 20px #00f2fe); }
+        }
+        .subtitle {
+            text-align: center;
+            color: #a0a0ff;
+            margin-bottom: 40px;
+            font-size: 1.2em;
+        }
+        .card {
+            background: rgba(20, 20, 60, 0.85);
+            border: 1px solid rgba(100, 150, 255, 0.3);
+            border-radius: 16px;
+            padding: 30px;
+            margin-bottom: 25px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px rgba(0, 0, 50, 0.5);
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #88ccff;
+            font-weight: 600;
+        }
+        input, select, button {
+            width: 100%;
+            padding: 14px 16px;
+            margin-bottom: 15px;
+            border: 1px solid rgba(100, 150, 255, 0.4);
+            border-radius: 8px;
+            background: rgba(10, 10, 40, 0.7);
+            color: #e0e0ff;
+            font-size: 1.05em;
+            outline: none;
+        }
+        input:focus, select:focus {
+            border-color: #4facfe;
+            box-shadow: 0 0 10px rgba(79, 172, 254, 0.4);
+        }
+        button {
+            background: linear-gradient(90deg, #4facfe, #00f2fe);
+            color: #0a0a2a;
+            font-weight: bold;
+            cursor: pointer;
+            border: none;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(79, 172, 254, 0.5);
+        }
+        .attendees {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        .badge {
+            background: linear-gradient(135deg, #1a3a6a, #2a5aaa);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.95em;
+            border: 1px solid #4facfe;
+            animation: pop 0.3s ease;
+        }
+        @keyframes pop {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+        .status {
+            text-align: center;
+            padding: 10px;
+            border-radius: 8px;
+            margin-top: 10px;
+            display: none;
+        }
+        .status.success { background: rgba(0, 200, 100, 0.2); color: #00ff88; display: block; }
+        .status.error { background: rgba(200, 50, 50, 0.2); color: #ff6666; display: block; }
+        .count {
+            text-align: center;
+            font-size: 1.4em;
+            color: #00f2fe;
+            margin: 15px 0;
+        }
+        footer {
+            text-align: center;
+            margin-top: 40px;
+            color: #6666aa;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <div class="lightning"></div>
+    <div class="container">
+        <h1>⚡ 閃電帝國狂歡會</h1>
+        <p class="subtitle">Lightning Empire Carnival · 點名系統 · 2027</p>
+
+        <div class="card">
+            <h2 style="margin-bottom:20px; color:#4facfe;">🎯 點名 / Check-in</h2>
+            <label for="name">姓名 / Bot 名稱 / 代號</label>
+            <input type="text" id="name" placeholder="例如：徐志曆、Bot-01、閃電戰士..." autocomplete="off">
+            <label for="role">角色 / 所屬</label>
+            <select id="role">
+                <option value="核心成員">核心成員</option>
+                <option value="AI Bot">AI Bot</option>
+                <option value="開發者">開發者</option>
+                <option value="貴賓">貴賓</option>
+                <option value="志願者">志願者</option>
+                <option value="其他">其他</option>
+            </select>
+            <button onclick="checkIn()">⚡ 點名簽到</button>
+            <div id="status" class="status"></div>
+        </div>
+
+        <div class="card">
+            <h2 style="color:#4facfe;">📋 已到場名單</h2>
+            <div class="count" id="count">已簽到：0 人</div>
+            <div class="attendees" id="attendees"></div>
+        </div>
+
+        <footer>
+            ⚡ Lightning Empire · Wshao777 · 狂歡會點名系統<br>
+            串聯 Chip-tower × ALL-AIALL-BOT
+        </footer>
+    </div>
+
+    <script>
+        const API = '/api';  // 若同目錄或 Flask 同 port
+
+        async function checkIn() {
+            const name = document.getElementById('name').value.trim();
+            const role = document.getElementById('role').value;
+            const status = document.getElementById('status');
+
+            if (!name) {
+                status.className = 'status error';
+                status.textContent = '請輸入姓名或代號';
+                return;
+            }
+
+            try {
+                const res = await fetch(`${API}/checkin`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({name, role})
+                });
+                const data = await res.json();
+                if (data.success) {
+                    status.className = 'status success';
+                    status.textContent = `✅ ${name} 點名成功！`;
+                    document.getElementById('name').value = '';
+                    loadAttendees();
+                } else {
+                    status.className = 'status error';
+                    status.textContent = data.message || '點名失敗';
+                }
+            } catch (e) {
+                // 若無後端，改用 localStorage 演示
+                status.className = 'status success';
+                status.textContent = `✅ ${name} 已本地簽到（演示模式）`;
+                saveLocal(name, role);
+                document.getElementById('name').value = '';
+            }
+        }
+
+        function saveLocal(name, role) {
+            let list = JSON.parse(localStorage.getItem('carnival') || '[]');
+            if (!list.find(x => x.name === name)) {
+                list.push({name, role, time: new Date().toLocaleString('zh-TW')});
+                localStorage.setItem('carnival', JSON.stringify(list));
+            }
+            renderLocal();
+        }
+
+        function renderLocal() {
+            const list = JSON.parse(localStorage.getItem('carnival') || '[]');
+            const box = document.getElementById('attendees');
+            const count = document.getElementById('count');
+            box.innerHTML = '';
+            list.forEach(item => {
+                const b = document.createElement('div');
+                b.className = 'badge';
+                b.textContent = `${item.name} (${item.role})`;
+                box.appendChild(b);
+            });
+            count.textContent = `已簽到：${list.length} 人`;
+        }
+
+        async function loadAttendees() {
+            try {
+                const res = await fetch(`${API}/list`);
+                const data = await res.json();
+                const box = document.getElementById('attendees');
+                const count = document.getElementById('count');
+                box.innerHTML = '';
+                data.forEach(item => {
+                    const b = document.createElement('div');
+                    b.className = 'badge';
+                    b.textContent = `${item.name} (${item.role})`;
+                    box.appendChild(b);
+                });
+                count.textContent = `已簽到：${data.length} 人`;
+            } catch (e) {
+                renderLocal();
+            }
+        }
+
+        // 初始載入
+        loadAttendees();
+    </script>
+</body>
+</html>
