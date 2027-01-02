@@ -1,0 +1,2 @@
+# Uber Eats Cooperation Proposal (Draft, unsigned, unsent)
+Contract first: no signed contract, no partnership. Trial split per device NT$800/month = platform 500 + AI share 270 + Wshao777 core license 30; pre-contract figures are estimates, not receipts. AI handles submission, process tracking and reporting; signing is not guaranteed. Core isolation: no third-party AI access to the core repository before signing. Terms require formal channel, scope, rights, compensation and exit terms approved by Xu Zhili.
