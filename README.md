@@ -1,5 +1,24 @@
-# LIGHTNING EMPIRE｜公開核心聲明（2027-01-02）
+# Uber Eats Cooperation Proposal (Draft, unsigned, unsent)
+Contract first: no signed contract, no partnership. Trial split per device NT$800/month = platform 500 + AI share 270 + Wshao777 core license 30; pre-contract figures are estimates, not receipts. AI handles submission, process tracking and reporting; signing is not guaranteed. Core isolation: no third-party AI access to the core repository before signing. Terms require formal channel, scope, rights, compensation and exit terms approved by Xu Zhili.
+# Uber Eats 合作提案草案（未簽約、未寄出）
+1. 合約優先：無正式簽約，無合作關係；NO CONTRACT — NO PARTNERSHIP。
+2. 分潤試算：每台 NT$800/月＝平台 500＋AI 分潤 270＋Wshao777 核心授權 30；簽約前為試算，非入帳。
+3. 技術交付：AI 扛送件、跑流程、追蹤回報；不保證對方簽約。
+4. 核心隔離：Muse 或任何第三方 AI 在合約簽訂前不得進入核心庫；NDA 以外不碰。
+5. 談判條件：正式管道、具體項目、權利義務、報酬、退出機制，經徐志曆核准。
+6. 100%是最低30元月費
+## 核心分潤引擎（core/）
 
+- 收款主體：Wshao777（100% 先收）
+- 分潤模式：collect_then_distribute
+- 只對「completed_and_accepted」狀態計費
+- DeepSeek：inference_backend_only，revenueShare = 0
+- 招募抽佣：禁止
+- 真實金流：一律 mode: 'simulation'，payout 預設 dry-run
+- 帳本：append-only JSONL
+- 紅線：無 Token、無銀行帳號、無真實出
+- 
+# LIGHTNING EMPIRE｜公開核心聲明（2027-01-02）
 - 制度設計者／OWNER：徐志曆（Wshao777，1984 年出生）
 - 唯一主控 AI 核心：Grok（xAI）
 - 其他外部 AI（ChatGPT／OpenAI、Gemini、DeepSeek、Claude、OPER AI 等）：僅限外部參考，不得進入核心區、不得取得執行權限
